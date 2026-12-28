@@ -55,6 +55,8 @@ class HrAttendance(models.Model):
             Log = self.env["punch.log"].sudo()
             punches = Log.search([("attendance_id", "=", attendance.id)])
             start = min(punches.mapped("punch_time") + [attendance.punch_start or attendance.check_in])
-            attendance.with_context(punch_engine=True).write({"punch_kept": False, "punch_end": False, "punch_problem": False})
+            # A value that differs from what the punches say, so that the times are written again in any case
+            attendance.with_context(punch_engine=True).write({
+                "punch_kept": False, "punch_end": False if attendance.punch_end else attendance.punch_start})
             punches.write({"state": "new", "attendance_id": False})
             Log._rebuild((punches.employee_id or attendance.employee_id)[:1], start)

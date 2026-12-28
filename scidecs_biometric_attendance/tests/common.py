@@ -44,7 +44,11 @@ class PunchMixin:
         found = self.Attendance.search([("employee_id", "=", (employee or self.asha).id)], order="check_in, id")
         if "source_attendance_id" in found._fields:
             found = found.filtered(lambda a: not a.source_attendance_id)
-        return [(show(a.check_in), show(a.check_out)) + ((a.punch_problem,) if mark else ()) for a in found]
+        def whole(attendance):
+            """Odoo 20 cuts long attendances into parts."""
+            parts = attendance | attendance.search([("source_attendance_id", "=", attendance.id)]) if "source_attendance_id" in found._fields else attendance
+            return min(parts.mapped("check_in")), attendance.check_out and max(parts.mapped("check_out"))
+        return [tuple(show(t) for t in whole(a)) + ((a.punch_problem,) if mark else ()) for a in found]
 
     @classmethod
     def person(cls, login, group="group_punch_user", **more):

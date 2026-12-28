@@ -71,10 +71,16 @@ def pair(punches, mode, repeat, longest, now, blocks=(), last=None, missing_hour
             current = None
         if not current and left_open and direction != "in":
             block = next((b for b in left_open if b.start < time <= b.start + longest), None)
+            if block and time - block.start <= repeat:
+                result.covered[punch.id] = block.id  # checked in with Odoo and at the device
+                continue
             if block:
-                left_open.remove(block)
-                fixed.append(Block(block.start, time, block.id))
+                if block.id in result.closes:
+                    result.covered[result.closes[block.id]] = block.id
                 result.closes[block.id] = punch.id
+                if mode != FIRST_LAST:
+                    left_open.remove(block)
+                    fixed.append(Block(block.start, time, block.id))
                 last, last_direction = time, direction
                 continue
         last, last_direction = time, direction
@@ -98,7 +104,7 @@ def pair(punches, mode, repeat, longest, now, blocks=(), last=None, missing_hour
         current.problem = "missing_out"
 
     # Without a check-out no hours are made up, unless the rule gives a fixed number
-    starts = sorted([s.start for s in result.sessions] + [b.start for b in fixed])
+    starts = sorted([s.start for s in result.sessions] + [b.start for b in fixed + left_open])
     for session in result.sessions:
         if session.problem == "missing_out":
             end = session.start + min(timedelta(hours=missing_hours or 0), longest)

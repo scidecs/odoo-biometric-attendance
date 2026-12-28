@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 import ipaddress
+import logging
 import re
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -8,12 +9,16 @@ from odoo import api, fields, models
 from odoo.exceptions import UserError, ValidationError
 
 from ..device import local, push
-from .compat import check_write, sql_constraints
+from .compat import check_write
 from .scidecs_usage import config_param, set_config_param
 
 LISTEN = "scidecs_biometric_attendance.listen"
 MAX_WAITING = 20
+MAX_BAD = 200
 AHEAD = timedelta(minutes=10)
+OLDEST = datetime(2010, 1, 1)  # a device without battery starts again in 2000
+MAX_OPEN_NUMBERS = 10000
+_logger = logging.getLogger(__name__)
 
 
 def to_utc(moment, zone):
@@ -88,7 +93,14 @@ class PunchDevice(models.Model):
     ], compute="_compute_health")
     command_ids = fields.One2many("punch.command", "device_id", string="Questions to the Device")
 
-    sql_constraints(locals(), ("serial_unique", "unique(serial)", "A device with this serial number already exists."))
+    def init(self):
+        super().init()
+        self.env.cr.execute("CREATE UNIQUE INDEX IF NOT EXISTS punch_device_serial_unique ON punch_device (serial) WHERE active")
+
+    @api.model
+    def _check_twin(self, serial, but=()):
+        if serial and self.sudo().search_count([("serial", "=", serial), ("id", "not in", list(but))]):
+            raise ValidationError(self.env._("A device with serial number %s already exists.", serial))
 
     # ------------------------------------------------------------------ fields
     @api.model
@@ -174,11 +186,17 @@ class PunchDevice(models.Model):
         for vals in vals_list:
             if vals.get("serial"):
                 vals["serial"] = str(vals["serial"]).strip().upper()
+                if vals.get("active", True):
+                    self._check_twin(vals["serial"])
         return super().create(vals_list)
 
     def write(self, vals):
         if vals.get("serial"):
             vals = dict(vals, serial=str(vals["serial"]).strip().upper())
+        if vals.get("serial") or vals.get("active"):
+            for device in self:
+                if vals.get("active", device.active):
+                    device._check_twin(vals.get("serial", device.serial), device.ids)
         if "own_numbers" in vals and any(d.own_numbers != bool(vals["own_numbers"]) for d in self):
             if self.env["punch.log"].sudo().search_count([("device_id", "in", self.ids)], limit=1):
                 raise UserError(self.env._("Own User Numbers can't be changed any more: this device already has punches."))
@@ -207,7 +225,8 @@ class PunchDevice(models.Model):
         now = fields.Datetime.now()
         if not until or not company.isdigit() or fields.Datetime.to_datetime(until) < now:
             return
-        if self.with_context(active_test=False).search_count([("state", "=", "waiting")]) >= MAX_WAITING:
+        everything = self.with_context(active_test=False)
+        if everything.search_count([("state", "=", "waiting")]) >= MAX_WAITING or everything.search_count([("serial", "=", serial)]):
             return
         company = self.env["res.company"].browse(int(company)).exists()
         if company:
@@ -263,7 +282,11 @@ class PunchDevice(models.Model):
             values["stamp"] = stamp
         held = new.filtered(lambda p: p.state == "held")
         if held:
-            values["clock_note"] = self.env._("The device sent punches from the future. Check its clock and the time zone here.")
+            values["clock_note"] = self.env._("The device sent punches with a time that can't be right. Check its clock and the time zone here.")
+        if len(bad) > MAX_BAD:
+            values["last_error"] = self.env._("%s lines from this device can't be read. A few of them are under Punches.", len(bad))
+        elif rows and source == "push" and self.last_error:
+            values["last_error"] = False
         if values:
             self.write(values)
         if new:
@@ -273,9 +296,13 @@ class PunchDevice(models.Model):
     def _take_names(self, names):
         """Keep the names of users, only to help with matching."""
         User = self.env["punch.user"]
+        room = MAX_OPEN_NUMBERS - User.search_count([("company_id", "=", self.company_id.id), ("employee_id", "=", False)])
         for code, name in list(names.items())[:5000]:
             user = User._find(self, code)
             if not user:
+                if room <= 0:
+                    continue
+                room -= 1
                 User.create({"company_id": self.company_id.id, "device_id": self.id if self.own_numbers else False, "code": code, "name": name})
             elif name and user.name != name:
                 user.name = name
@@ -283,6 +310,8 @@ class PunchDevice(models.Model):
     def action_ask_all(self):
         """Ask for everything again. What is already here is not stored twice."""
         self._must_be_manager()
+        check_write(self)
+        self = self.sudo()  # checked: the questions can't be written by hand
         now = fields.Datetime.now()
         for device in self.filtered(lambda d: d.route == "push" and d.state == "active"):
             device.stamp = "0"
@@ -298,7 +327,8 @@ class PunchDevice(models.Model):
     def action_read(self):
         self._must_be_manager()
         self.ensure_one()
-        new, error = self._read_device()
+        check_write(self)
+        new, error = self.sudo()._read_device()  # checked: punches can't be written by hand
         if error:
             return self._told(error, "danger")
         self.env["punch.run"]._go()
@@ -310,7 +340,7 @@ class PunchDevice(models.Model):
         now = fields.Datetime.now()
         try:
             with local.Reader(self.host, self.port) as reader:
-                clock, rows = reader.time(), reader.punches()
+                clock, (rows, bad) = reader.time(), reader.punches()
         except local.DeviceError as err:
             self.last_error = str(err)[:300]
             return 0, str(err)
@@ -318,7 +348,7 @@ class PunchDevice(models.Model):
         if clock and abs(to_utc(clock, self.tz) - now) > timedelta(minutes=5):
             note = self.env._("The clock of the device shows %(time)s, which differs from Odoo's time in %(zone)s.", time=clock, zone=self.tz)
         self._in_contact(now, last_error=False, clock_note=note)
-        return self._take(rows, source="local"), False
+        return self._take(rows, bad, "local"), False
 
     def _told(self, message, kind="success"):
         return {"type": "ir.actions.client", "tag": "display_notification", "params": {
@@ -329,6 +359,7 @@ class PunchDevice(models.Model):
         """Work out all punches of this device again with its present time zone, and pair again."""
         self._must_be_manager()
         self.ensure_one()
+        check_write(self)
         changed = self.env["punch.log"].sudo().search([("device_id", "=", self.id), ("punch_local", "!=", False)])._set_utc()
         self.clock_note = False
         if changed:
@@ -339,7 +370,11 @@ class PunchDevice(models.Model):
     @api.model
     def _cron_read(self):
         for device in self.search([("route", "=", "local"), ("state", "=", "active")]):
-            device._read_device()
+            try:
+                with self.env.cr.savepoint():
+                    device._read_device()
+            except Exception:  # one device must not stop the others
+                _logger.exception("Attendance device %s could not be read", device.id)
             self.env["punch.run"]._save()
 
     @api.model

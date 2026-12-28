@@ -1,11 +1,17 @@
 # -*- coding: utf-8 -*-
 import base64
+import struct
 from datetime import datetime, timedelta
 
 from odoo import fields
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests.common import TransactionCase, tagged
 from odoo.tools import mute_logger
+
+try:
+    from odoo.tools import BinaryBytes  # Odoo 20
+except ImportError:
+    BinaryBytes = base64.b64encode
 
 from ..device import local, push
 from .common import PunchMixin
@@ -90,7 +96,7 @@ class TestDevices(PunchMixin, TransactionCase):
     def load(self, data, **more):
         if isinstance(data, str):
             data = data.encode()
-        return self.env["punch.import"].create(dict({"device_id": self.device.id, "data": base64.b64encode(data), "filename": "1_attlog.dat"}, **more))
+        return self.env["punch.import"].create(dict({"device_id": self.device.id, "data": BinaryBytes(data), "filename": "1_attlog.dat"}, **more))
 
     def test_file(self):
         day = self.monday
@@ -190,6 +196,47 @@ class TestDevices(PunchMixin, TransactionCase):
         for action in (lambda: punch.with_user(other).action_ignore(), lambda: self.Log.with_user(other).action_process()):
             with self.assertRaises(UserError), self.cr.savepoint():
                 action()
+
+    def test_manager_uses_the_buttons(self):
+        manager = self.person("punch_boss2", "group_punch_manager")
+        self.device.with_user(manager).action_ask_all()
+        self.assertEqual(self.device.command_ids.mapped("state"), ["queued"])
+        with LocalDevice(punches=[("12", self.at(0, "09:00"), 0, 1), ("12", self.at(0, "18:00"), 0, 1)]) as pretend:
+            self.reader(pretend.server_address[1]).with_user(manager).action_read()
+        self.assertEqual(self.seen(), [("0 09:00", "0 18:00")])
+        self.device.with_user(manager).action_apply_tz()
+        day = "12\t%s 09:00:00\n" % (self.monday + timedelta(days=1))
+        self.env["punch.import"].with_user(manager).create({"device_id": self.device.id, "data": BinaryBytes(day.encode())}).action_import()
+        self.assertEqual(self.device.punch_count, 1)
+        self.env["punch.again"].with_user(manager).create({"date_from": self.monday, "date_to": self.monday}).action_pair()
+
+    def test_archived_device(self):
+        self.device.active = False
+        again = self.env["punch.device"].create({"name": "Again", "serial": "SIM0001"})
+        with self.assertRaises(ValidationError), self.cr.savepoint():
+            self.device.active = True
+        self.assertEqual(self.env["punch.device"]._by_serial("SIM0001"), again)
+
+    def test_bad_address_does_not_stop_the_others(self):
+        self.env["punch.device"].create({"name": "A typing error", "route": "local", "host": "192.168..5", "tz": "Asia/Kolkata"})
+        with LocalDevice(punches=[("12", self.at(0, "09:00"), 0, 1)]) as pretend:
+            device = self.reader(pretend.server_address[1])
+            self.env["punch.device"]._cron_read()
+        self.assertEqual(device.punch_count, 1)
+
+    def test_damaged_record(self):
+        good = LocalDevice(punches=[("12", self.at(0, "09:00") + timedelta(minutes=i), 0, 1) for i in range(30)])
+        data = good.data()
+        good.server_close()
+        rows, bad = local.records(struct.pack("<I", 1240) + data[4:] + b"\0" * 40)
+        self.assertEqual((len(rows), len(bad)), (30, 1))
+        with self.assertRaises(local.DeviceError):
+            local.records(struct.pack("<I", 80) + b"\0" * 80)
+
+    def test_clock_of_2000(self):
+        self.device._take([{"code": "12", "time": datetime(2000, 1, 1, 0, 5), "status": "0", "verify": "1", "work_code": ""}])
+        self.assertEqual(self.Log.search([]).state, "held")
+        self.assertTrue(self.device.clock_note)
 
     def test_two_companies(self):
         company = self.env["res.company"].create({"name": "Second Company"})

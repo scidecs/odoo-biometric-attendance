@@ -18,7 +18,7 @@ OK, NOT_ALLOWED = 2000, 2005
 PUNCHES = b"\x01\x0d" + b"\x00" * 9
 RECORD = 40
 MAX_DATA = 40 * 1024 * 1024
-MAX_PACKET = MAX_DATA + 64
+MAX_PACKET = 2 * 1024 * 1024
 
 
 class DeviceError(Exception):
@@ -28,7 +28,7 @@ class DeviceError(Exception):
 def checksum(payload):
     if len(payload) % 2:
         payload += b"\x00"
-    total = sum(struct.unpack("<%dH" % (len(payload) // 2), payload))
+    total = sum(word for (word,) in struct.iter_unpack("<H", payload))
     while total > 0xFFFF:
         total = (total & 0xFFFF) + (total >> 16)
     return total ^ 0xFFFF
@@ -64,7 +64,7 @@ class Reader:
     def __enter__(self):
         try:
             self.socket = socket.create_connection((self.host, self.port), self.timeout)
-        except OSError as err:
+        except (OSError, UnicodeError) as err:
             raise DeviceError("No answer from %s, port %s. Is the device on, and can Odoo reach that address?" % (self.host, self.port)) from err
         try:
             code, data = self.ask(CONNECT)
@@ -178,20 +178,24 @@ class Reader:
 
 
 def records(data):
+    """(punches, damaged records)"""
     if len(data) < 4:
-        return []
+        return [], []
     size = struct.unpack("<I", data[:4])[0]
     if not size:
-        return []
+        return [], []
     other = "The device stores its punches in a form this app doesn't know. Let it send to Odoo, or import its file."
     if size % RECORD or len(data) < size + 4:
         raise DeviceError(other)
-    rows = []
+    rows, bad = [], []
     for at in range(4, size + 4, RECORD):
         row = data[at:at + RECORD]
         code = row[2:26].split(b"\x00")[0]
         time = decode_time(struct.unpack("<I", row[27:31])[0])
         if not time or not re.match(rb"^[\x21-\x7e]{1,24}$", code):
-            raise DeviceError(other)
+            bad.append("Damaged record: " + row.hex())
+            continue
         rows.append({"code": code.decode(), "time": time, "status": str(row[31]), "verify": str(row[26]), "work_code": ""})
-    return rows
+    if len(bad) * 20 > len(rows) + len(bad):  # more than a stray one: another record form that only looks like this one
+        raise DeviceError(other)
+    return rows, bad

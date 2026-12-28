@@ -6,8 +6,8 @@ from odoo import api, fields, models
 from odoo.exceptions import UserError, ValidationError
 
 from ..device import pairing, push
-from .compat import approved_by_hand, sql_constraints
-from .punch_device import AHEAD, to_local, to_utc
+from .compat import approved_by_hand, cut_by_rules, sql_constraints
+from .punch_device import AHEAD, MAX_BAD, OLDEST, to_local, to_utc
 
 USED = ("used", "between", "repeat", "covered")
 
@@ -40,7 +40,7 @@ class PunchLog(models.Model):
         ("repeat", "Double punch"),
         ("covered", "Inside another attendance"),
         ("closed", "In a closed period"),
-        ("held", "Time in the future"),
+        ("held", "Time can't be right"),
         ("ignored", "Set aside"),
         ("unread", "Not readable"),
         ("error", "Problem"),
@@ -81,9 +81,9 @@ class PunchLog(models.Model):
                 vals.append({
                     "device_id": device.id, "company_id": device.company_id.id, "user_code": row["code"], "punch_local": row["time"],
                     "punch_time": moment, "status": row.get("status"), "verify": row.get("verify"), "work_code": row.get("work_code"),
-                    "source": source, "state": "held" if moment > now + AHEAD else "new"})
+                    "source": source, "state": "held" if moment > now + AHEAD or moment < OLDEST else "new"})
             new |= self.create(vals)
-        for line in list(dict.fromkeys(b[:200] for b in bad))[:200]:
+        for line in list(dict.fromkeys(b[:200] for b in bad))[:MAX_BAD]:
             line = line.replace("\x00", "")
             if not self.search_count([("device_id", "=", device.id), ("state", "=", "unread"), ("note", "=", line)], limit=1):
                 new |= self.create({"device_id": device.id, "company_id": device.company_id.id, "source": source, "state": "unread", "note": line})
@@ -96,9 +96,14 @@ class PunchLog(models.Model):
             moment = to_utc(punch.punch_local, punch.device_id.tz)
             if moment == punch.punch_time and punch.state != "held":
                 continue
+            attendance = punch.attendance_id
+            if punch.state in USED and attendance and (attendance.punch_kept or not attendance.punch_made or approved_by_hand(attendance)):
+                punch.punch_time = moment  # decided by a person: only the time shown here changes
+                changed |= punch
+                continue
             if punch.state in USED and punch.employee_id:
                 since[punch.employee_id] = min(since.get(punch.employee_id, moment), moment, punch.punch_time)
-            state = "held" if moment > now + AHEAD else "new" if punch.state in USED + ("held", "closed", "error") else punch.state
+            state = "held" if moment > now + AHEAD or moment < OLDEST else "new" if punch.state in USED + ("held", "closed", "error") else punch.state
             if (moment, state) != (punch.punch_time, punch.state):
                 punch.write({"punch_time": moment, "state": state, "note": False})
                 changed |= punch
@@ -147,8 +152,8 @@ class PunchLog(models.Model):
 
     # ------------------------------------------------------------------ pair
     @api.model
-    def _process(self):
-        """Pair everything that waits, and close sessions whose check-out never came."""
+    def _process(self, next_step=None):
+        """Pair everything that waits, and close sessions whose check-out never came. next_step is called after each employee."""
         self = self.sudo().with_context(active_test=False)
         self.search([("state", "=", "new"), ("employee_id", "=", False)])._match()
         since = {}
@@ -161,6 +166,8 @@ class PunchLog(models.Model):
                 since[attendance.employee_id] = min(since.get(attendance.employee_id, attendance.check_in), attendance.check_in)
         for employee, start in since.items():
             self._rebuild(employee, start)
+            if next_step and not next_step():
+                return
 
     @api.model
     def _rebuild(self, employee, start, until=None, whole=False):
@@ -196,10 +203,13 @@ class PunchLog(models.Model):
                                  ("punch_start", ">=", anchor)], order="punch_start").filtered(lambda a: not approved_by_hand(a))
         others = Attendance.search([("employee_id", "=", employee.id), ("id", "not in", own.ids), "|", "|", ("check_out", "=", False), ("check_out", ">=", anchor), ("punch_end", ">=", anchor)])
         others = others.filtered(lambda a: a.in_mode != "technical" and not ("source_attendance_id" in a._fields and a.source_attendance_id))
+        # Checked in with Odoo's own kiosk or button, and out at the device: with "first and last" a later punch moves that check-out
+        moving = others.filtered(lambda a: rule.mode == pairing.FIRST_LAST and not a.punch_made and a.punch_out_id and a.check_in >= anchor
+                                 and a.check_out == a.punch_out_id.punch_time and not approved_by_hand(a))
         punches = self.search([("employee_id", "=", employee.id), ("punch_time", ">=", anchor), ("state", "in", ("new", "error", "closed") + USED),
-                               "|", ("attendance_id", "=", False), ("attendance_id", "in", own.ids)], order="punch_time, id")
+                               "|", ("attendance_id", "=", False), ("attendance_id", "in", (own | moving).ids)], order="punch_time, id")
         # Changed by hand: also the time that was cut off is decided, up to the last punch of that attendance
-        ends = {a.id: max(a.check_out, a.punch_end or a.check_out) if a.check_out else None for a in others}
+        ends = {a.id: max(a.check_out, a.punch_end or a.check_out) if a.check_out and a not in moving else None for a in others}
         fresh = punches.filtered(lambda p: p.state in ("new", "error", "closed"))
         previous = self.search([("employee_id", "=", employee.id), ("state", "in", USED), ("id", "not in", punches.ids),
                                 ("punch_time", "<=", punches[:1].punch_time or anchor)], order="punch_time desc, id desc", limit=1)
@@ -219,7 +229,10 @@ class PunchLog(models.Model):
                     break
         touched = own if border is None else own.filtered(lambda a: a.punch_start < border)
         keys = {s.key for s in sessions}
-        touched.filtered(lambda a: (a.punch_in_id or a.punch_out_id).id not in keys).unlink()
+        gone = touched.filtered(lambda a: (a.punch_in_id or a.punch_out_id).id not in keys)
+        for attendance in gone:
+            gone |= cut_by_rules(attendance)[1]
+        gone.unlink()
 
         marks = defaultdict(list)
         changed = Attendance
@@ -229,6 +242,11 @@ class PunchLog(models.Model):
                       "punch_start": session.start, "punch_end": session.end or False}
             same = attendance and all((attendance[f].id if f in ("punch_in_id", "punch_out_id") else attendance[f] or False) == v for f, v in values.items())
             if not same:
+                cut, parts = cut_by_rules(attendance) if attendance else (False, None)
+                if cut:
+                    # Start afresh, so that the parts Odoo made from the old times don't count as well
+                    (attendance | parts).unlink()
+                    attendance = None
                 values.update(check_in=session.start, check_out=session.end or False, in_mode="device", out_mode="device" if session.end else "manual")
                 if attendance:
                     attendance.write(values)
@@ -242,8 +260,11 @@ class PunchLog(models.Model):
             marks["covered", attendance_id].append(punch_id)
         by_id = {p.id: p for p in punches}
         for attendance_id, punch_id in result.closes.items():
-            Attendance.browse(attendance_id).write({"check_out": by_id[punch_id].punch_time, "out_mode": "device"})
-            changed |= Attendance.browse(attendance_id)
+            attendance, moment = Attendance.browse(attendance_id), by_id[punch_id].punch_time
+            if attendance.check_out != moment:
+                cut_by_rules(attendance)[1].unlink()
+                attendance.write({"check_out": moment, "out_mode": "device", "punch_out_id": punch_id})
+                changed |= attendance
             marks["used", attendance_id].append(punch_id)
         marks["repeat", previous.attendance_id.id] += result.earlier
         for (name, attendance_id), ids in marks.items():

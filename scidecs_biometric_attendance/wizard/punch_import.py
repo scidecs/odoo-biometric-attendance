@@ -1,5 +1,4 @@
 # -*- coding: utf-8 -*-
-import base64
 import re
 from datetime import datetime
 
@@ -7,7 +6,7 @@ from odoo import api, fields, models
 from odoo.exceptions import UserError
 
 from ..device import push
-from ..models.compat import check_write
+from ..models.compat import check_write, file_bytes
 
 MAX_BYTES = 15 * 1024 * 1024
 FORMS = {
@@ -31,7 +30,7 @@ class PunchImport(models.TransientModel):
     found = fields.Text("In This File", compute="_compute_found")
 
     def _text(self):
-        raw = base64.b64decode(self.with_context(bin_size=False).data or b"")
+        raw = file_bytes(self.with_context(bin_size=False).data)
         if len(raw) > MAX_BYTES:
             raise UserError(self.env._("The file is larger than 15 MB. Split it and import the parts."))
         if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
@@ -101,7 +100,10 @@ class PunchImport(models.TransientModel):
         before = Log.search_count([("device_id", "=", self.device_id.id), ("state", "!=", "unread")])
         self.device_id.sudo()._take(rows, bad, "file")
         new = Log.search_count([("device_id", "=", self.device_id.id), ("state", "!=", "unread")]) - before
-        self.env["punch.run"]._go()
+        done = self.env["punch.run"]._go()
+        message = self.env._("%(new)s new punches. %(old)s were here already.", new=new, old=len({(r["code"], r["time"]) for r in rows}) - new)
+        if not done:
+            message += " " + self.env._("Odoo turns them into attendances in the background, which can take some minutes.")
         return {"type": "ir.actions.client", "tag": "display_notification", "params": {
             "type": "success", "next": self.device_id.action_punches(),
-            "message": self.env._("%(new)s new punches. %(old)s were here already.", new=new, old=len({(r["code"], r["time"]) for r in rows}) - new)}}
+            "message": message}}

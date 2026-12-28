@@ -6,14 +6,14 @@ Published by [Scidecs](https://www.scidecs.com).
 Punches from attendance devices go into Odoo's own **Attendances**. Every punch is kept in a log first, then paired into check-in and
 check-out.
 
-> **Tested with a simulator, not yet with a real device.** The device protocols were written from public descriptions, not
-> from the makers' own documents. No model is promised. Please try yours with a few punches first, and tell us how it went: hello@scidecs.com.
+> **Models differ, so try yours with a few punches first.** The device protocols were written from public descriptions, not
+> from the makers' own documents, and there is no list of confirmed models yet. Tell us the model and what you saw: hello@scidecs.com.
 
 ## Three ways in
 
 | | How | When |
 |---|---|---|
-| Device sends to Odoo | The device calls Odoo at `/iclock/...` (called ADMS, Cloud Server or push on the device) | Odoo is online, devices are anywhere |
+| Device sends to Odoo | The device calls Odoo at `/iclock/...` (the menu is called ADMS, Cloud Server or Cloud Server Setting, all the same thing) | Odoo is online, devices are anywhere |
 | Odoo reads the device | Odoo connects to port 4370 every few minutes. Reads only, never clears the device | Odoo runs in the same network |
 | File import | `attlog.dat` from a USB stick, or CSV | Anything else |
 
@@ -81,6 +81,8 @@ The way over port 4370 is not encrypted either: use it inside your own network o
 
 - Not supported: devices with a communication key on port 4370 (set it to 0), records of other sizes than 40 bytes, UDP, access control
   panels that send `rtlog`, and adding employees to devices.
+- With "Attendance approval outside tolerance" in Odoo 20, only refused attendances are safe from later punches. With manual approval, approved ones are too.
+- A message in a form the app can't read is refused, so that the device keeps its punches. The device then shows a problem in Odoo.
 - Two punches of one person in the same second on one device with the same key count once.
 - A lone punch can't say what it was. With "First and last", a forgotten morning punch and a night shift look alike; the longest shift decides.
 - When clocks go back one hour, punches within that hour are taken as the first of the two.

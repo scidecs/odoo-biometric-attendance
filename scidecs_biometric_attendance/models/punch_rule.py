@@ -35,7 +35,7 @@ class PunchRule(models.Model):
 
     @api.model
     def _for_employee(self, employee):
-        rules = self.search([("company_id", "=", employee.company_id.id)])
+        rules = self.with_context(active_test=True).search([("company_id", "=", employee.company_id.id)])
         department, own = employee.department_id, self.browse()
         while department and not own:
             own = rules.filtered(lambda r: department in r.department_ids)[:1]

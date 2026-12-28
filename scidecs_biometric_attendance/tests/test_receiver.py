@@ -114,6 +114,9 @@ class TestReceiver(PunchMixin, HttpCase):
         # Unreadable lines are kept, and the device is not asked for them for ever
         self.assertEqual(self.call("POST", "/iclock/cdata?SN=SIM0001&table=ATTLOG", b"\xff\xfe<b>x</b>\n" * 3)[0], 200)
         self.assertEqual(self.Log.search_count([("state", "=", "unread")]), 1)
+        # Another form than expected: the device keeps its punches
+        self.assertEqual(self.call("POST", "/iclock/cdata?SN=SIM0001&table=ATTLOG&Stamp=77", "\n".join("12;%s" % i for i in range(300)))[0], 503)
+        self.assertTrue(self.device.last_error and self.device.stamp != "77")
         # Templates and pictures: confirmed, not kept
         for table in ("OPERLOG", "BIODATA", "ATTPHOTO"):
             self.assertEqual(self.call("POST", "/iclock/cdata?SN=SIM0001&table=" + table, "FP PIN=12\tTMP=SECRET\n"), (200, "OK"))

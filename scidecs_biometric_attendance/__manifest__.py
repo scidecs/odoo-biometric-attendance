@@ -7,7 +7,7 @@ Biometric Attendance
 ====================
 Punches from ZKTeco and eSSL attendance devices go into Odoo Attendances: sent by the device, read by Odoo on port 4370, or
 imported from a file. Every punch is kept once, paired into check-in and check-out, and never changes what a person corrected.
-Fingerprints and faces stay on the device. Tested with a simulator, not yet with a real device. Free, for Odoo 17, 18, 19 and 20, Community and Enterprise.
+Works with devices that have a Cloud Server or ADMS setting, or port 4370. Fingerprints and faces stay on the device. Free, for Odoo 17, 18, 19 and 20, Community and Enterprise.
 """,
     "version": "19.0.1.0.0",
     "category": "Human Resources/Attendances",

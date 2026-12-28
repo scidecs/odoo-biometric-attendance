@@ -13,6 +13,7 @@ from odoo import SUPERUSER_ID, http
 from odoo.http import request
 
 from ..device import push
+from ..models.punch_device import MAX_BAD
 
 _logger = logging.getLogger(__name__)
 MAX_BYTES = 4 * 1024 * 1024
@@ -64,7 +65,7 @@ class PunchReceiver(http.Controller):
         if web.form:
             # Sent as a form: Odoo has read it already
             return "&".join(key + ("=" + value if value else "") for key, value in web.form.items(multi=True))
-        data = web.stream.read(MAX_BYTES + 1) if web.content_length is None else web.get_data()
+        data = web.get_data()  # kept by the request, so it is still there if Odoo has to start again
         if len(data) > MAX_BYTES:
             return None
         try:
@@ -72,7 +73,7 @@ class PunchReceiver(http.Controller):
         except UnicodeDecodeError:
             return data.decode("cp1252", "replace")
 
-    @http.route("/iclock/cdata", type="http", auth="public", methods=["GET", "POST"], csrf=False, save_session=False)
+    @http.route("/iclock/cdata", type="http", auth="public", methods=["GET", "POST"], csrf=False, save_session=False, max_content_length=MAX_BYTES)
     def cdata(self, **kw):
         device, refusal = self._open()
         if refusal:
@@ -96,10 +97,14 @@ class PunchReceiver(http.Controller):
         if not device._room(len(rows)):
             _logger.warning("Attendance device %s sent more punches than allowed for one day", device.id)
             return self._say("ERROR", 503)
+        if bad and not rows and len(bad) > MAX_BAD:
+            # Another form than expected: say no, so that the device keeps its punches
+            device._take([], bad)
+            return self._say("ERROR", 503)
         device._take(rows, bad, "push", web.args.get("Stamp") or "")
         return self._say("OK: %s" % (len(rows) + len(bad)))
 
-    @http.route("/iclock/getrequest", type="http", auth="public", methods=["GET"], csrf=False, save_session=False)
+    @http.route("/iclock/getrequest", type="http", auth="public", methods=["GET"], csrf=False, save_session=False, max_content_length=MAX_BYTES)
     def getrequest(self, **kw):
         device, refusal = self._open()
         if refusal:
@@ -107,7 +112,7 @@ class PunchReceiver(http.Controller):
         device._touch()
         return self._say(request.env["punch.command"].with_user(SUPERUSER_ID)._next_for(device) or "OK")
 
-    @http.route("/iclock/devicecmd", type="http", auth="public", methods=["POST"], csrf=False, save_session=False)
+    @http.route("/iclock/devicecmd", type="http", auth="public", methods=["POST"], csrf=False, save_session=False, max_content_length=MAX_BYTES)
     def devicecmd(self, **kw):
         device, refusal = self._open()
         if refusal:
@@ -118,7 +123,7 @@ class PunchReceiver(http.Controller):
         request.env["punch.command"].with_user(SUPERUSER_ID)._answered(device, push.answers(text))
         return self._say("OK")
 
-    @http.route("/iclock/ping", type="http", auth="public", methods=["GET"], csrf=False, save_session=False)
+    @http.route("/iclock/ping", type="http", auth="public", methods=["GET"], csrf=False, save_session=False, max_content_length=MAX_BYTES)
     def ping(self, **kw):
         """Without a serial number: shows that the address leads to this app."""
         if not request.httprequest.args.get("SN"):
@@ -130,7 +135,7 @@ class PunchReceiver(http.Controller):
         return self._say("OK")
 
     @http.route(["/iclock/fdata", "/iclock/registry", "/iclock/push"], type="http", auth="public", methods=["GET", "POST"], csrf=False,
-                save_session=False)
+                save_session=False, max_content_length=MAX_BYTES)
     def other(self, **kw):
         """Pictures and first questions of some models: answered, not read."""
         _device, refusal = self._open()

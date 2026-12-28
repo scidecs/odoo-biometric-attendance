@@ -54,6 +54,10 @@ class TestPairingAlone(BaseCase):
         self.assertEqual(result.covered, {2: 100})
         sessions, result = self.pair([18], blocks=[(9, None)])
         self.assertEqual((sessions, result.closes), ([], {100: 1}))
+        # Checked in with Odoo's kiosk, then at the device
+        self.assertEqual(self.pair([9.01, 13, 18], "first_last", blocks=[(9, None)])[1].closes, {100: 3})
+        self.assertEqual(self.pair([9.01, 13, 18], "first_last", blocks=[(9, None)])[1].covered, {1: 100, 2: 100})
+        self.assertEqual(self.pair([13, 14, 18], blocks=[(9, None)])[0], [(14, 18, None)])
         self.assertEqual(self.pair([40], blocks=[(9, None)], now=41)[0], [(40, None, None)])
 
     def test_order_does_not_matter_and_nothing_overlaps(self):
@@ -164,6 +168,57 @@ class TestPairingInOdoo(PunchMixin, TransactionCase):
         self.give((0, "12:00"))
         self.assertEqual(self.seen(), [("0 09:00", "0 18:00")])
         self.assertEqual(self.Log.search([("punch_local", "=", self.at(0, "12:00"))]).state, "covered")
+        self.give((0, "19:00"))
+        self.assertEqual(self.seen(), [("0 09:00", "0 19:00")])
+        attendance = self.Attendance.search([("employee_id", "=", self.asha.id)], order="check_in", limit=1)
+        attendance.check_out = self.at(0, "12:00")
+        self.give((0, "20:00"))
+        self.assertIn(("0 09:00", "0 17:30"), self.seen(), "corrected by a person")
+
+    def test_hours_count_once_after_a_late_punch(self):
+        self.give((0, "08:00"), (0, "20:00"))
+        self.give((0, "21:00"))
+        rows = self.Attendance.search([("employee_id", "=", self.asha.id)])
+        self.assertEqual(sum((a.check_out - a.check_in).total_seconds() for a in rows) / 3600, 13)
+        self.Log.search([("punch_local", ">=", self.at(0, "20:00"))]).action_ignore()
+        rows = self.Attendance.search([("employee_id", "=", self.asha.id)])
+        self.assertEqual(sum((a.check_out - a.check_in).total_seconds() for a in rows), 0)
+
+    def test_archived_rule(self):
+        rule = self.env["punch.rule"].create({"name": "Ramadan", "mode": "every", "sequence": 1})
+        rule.active = False
+        self.give((0, "09:00"), (0, "13:00"), (0, "18:00"))
+        self.assertEqual(self.seen(), [("0 09:00", "0 18:00")])
+
+    def test_approved_by_a_manager(self):
+        company = self.env.company
+        if "attendance_validation" in company._fields:
+            company.attendance_validation, field, value = "manual_validation", "state", "validated"
+        elif "attendance_overtime_validation" in company._fields:
+            return  # there only overtime is approved
+        else:
+            return
+        self.give((0, "09:00"), (0, "18:00"))
+        self.Attendance.search([("employee_id", "=", self.asha.id)]).write({field: value})
+        self.give((0, "17:00"), (0, "19:00"))
+        self.assertIn(("0 09:00", "0 18:00"), self.seen())
+
+    def test_times_of_the_device_while_still_in(self):
+        now = self.env.cr.now().replace(microsecond=0)
+        self.device._take([{"code": "12", "time": now + timedelta(hours=4, minutes=30), "status": "0", "verify": "1", "work_code": ""}])
+        self.env["punch.run"]._go()
+        attendance = self.Attendance.search([("employee_id", "=", self.asha.id)])
+        attendance.check_in = now - timedelta(minutes=10)
+        attendance.action_punch_restore()
+        self.assertEqual((attendance.check_in, attendance.punch_kept), (now - timedelta(hours=1), False))
+
+    def test_new_time_zone_and_corrected_attendance(self):
+        self.give((0, "09:00"), (0, "18:00"))
+        self.Attendance.search([("employee_id", "=", self.asha.id)]).check_out = self.at(0, "11:30")
+        self.device.tz = "UTC"
+        self.device.action_apply_tz()
+        self.assertFalse(self.Log.search([("state", "=", "new")]), "nothing waits for ever")
+        self.assertEqual(self.seen(), [("0 09:00", "0 17:00")])
 
     def test_closed_period(self):
         self.give((0, "09:00"), (0, "18:00"))

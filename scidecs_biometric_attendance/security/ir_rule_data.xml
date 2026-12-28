@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="rule_punch_device_company" model="ir.rule">
+        <field name="name">punch.device: own companies</field>
+        <field name="model_id" ref="model_punch_device"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_punch_command_company" model="ir.rule">
+        <field name="name">punch.command: own companies</field>
+        <field name="model_id" ref="model_punch_command"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_punch_user_company" model="ir.rule">
+        <field name="name">punch.user: own companies</field>
+        <field name="model_id" ref="model_punch_user"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_punch_rule_company" model="ir.rule">
+        <field name="name">punch.rule: own companies</field>
+        <field name="model_id" ref="model_punch_rule"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_punch_log_company" model="ir.rule">
+        <field name="name">punch.log: own companies</field>
+        <field name="model_id" ref="model_punch_log"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+</odoo>

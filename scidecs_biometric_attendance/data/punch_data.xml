@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="punch_run" model="punch.run"/>
+    <record id="rule_everybody" model="punch.rule">
+        <field name="name">Everybody</field>
+        <field name="sequence">100</field>
+    </record>
+    <record id="cron_punch_process" model="ir.cron">
+        <field name="name">Biometric Attendance: pair new punches</field>
+        <field name="model_id" ref="model_punch_run"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_process()</field>
+        <field name="interval_number">15</field>
+        <field name="interval_type">minutes</field><field name="numbercall">-1</field>
+    </record>
+    <record id="cron_punch_read" model="ir.cron">
+        <field name="name">Biometric Attendance: read devices on the local network</field>
+        <field name="model_id" ref="model_punch_device"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_read()</field>
+        <field name="interval_number">30</field>
+        <field name="interval_type">minutes</field><field name="numbercall">-1</field>
+    </record>
+    <record id="cron_punch_watch" model="ir.cron">
+        <field name="name">Biometric Attendance: watch contact with the devices</field>
+        <field name="model_id" ref="model_punch_device"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_watch()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">hours</field><field name="numbercall">-1</field>
+    </record>
+    <record id="cron_punch_night" model="ir.cron">
+        <field name="name">Biometric Attendance: ask devices again and retry problems</field>
+        <field name="model_id" ref="model_punch_device"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_night()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field><field name="numbercall">-1</field>
+    </record>
+</odoo>

@@ -1,0 +1,244 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_punch_log_list" model="ir.ui.view">
+        <field name="name">punch.log.list</field>
+        <field name="model">punch.log</field>
+        <field name="arch" type="xml">
+            <tree create="0" edit="0" delete="0" decoration-muted="state in ('repeat', 'between', 'covered', 'ignored', 'closed')" decoration-danger="state in ('unknown', 'held', 'unread', 'error')">
+                <header>
+                    <button name="action_ignore" type="object" string="Set Aside"/>
+                    <button name="action_restore" type="object" string="Put Back"/>
+                    <button name="action_process" type="object" string="Pair Now" display="always"/>
+                </header>
+                <field name="punch_time"/>
+                <field name="employee_id"/>
+                <field name="user_code"/>
+                <field name="device_id"/>
+                <field name="state" widget="badge" decoration-success="state == 'used'" decoration-danger="state in ('unknown', 'held', 'unread', 'error')" decoration-info="state == 'new'"/>
+                <field name="verify_label" optional="show"/>
+                <field name="status_label" optional="hide"/>
+                <field name="device_time" optional="hide"/>
+                <field name="work_code" optional="hide"/>
+                <field name="source" optional="hide"/>
+                <field name="note" optional="show"/>
+            </tree>
+        </field>
+    </record>
+    <record id="view_punch_log_kanban" model="ir.ui.view">
+        <field name="name">punch.log.kanban</field>
+        <field name="model">punch.log</field>
+        <field name="arch" type="xml">
+            <kanban class="o_kanban_mobile" create="0">
+                <templates>
+                    <t t-name="kanban-box"><div class="oe_kanban_global_click">
+                        <div class="d-flex justify-content-between">
+                            <span class="fw-bold"><field name="punch_time"/></span>
+                            <field name="state" widget="badge" decoration-success="state == 'used'" decoration-danger="state in ('unknown', 'held', 'unread', 'error')" decoration-info="state == 'new'"/>
+                        </div>
+                        <div><field name="employee_id"/> <span class="text-muted">No. <field name="user_code"/></span></div>
+                        <div class="text-muted"><field name="device_id"/></div>
+                    </div></t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+    <record id="view_punch_log_form" model="ir.ui.view">
+        <field name="name">punch.log.form</field>
+        <field name="model">punch.log</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0">
+                <header>
+                    <button name="action_ignore" type="object" string="Set Aside" invisible="state in ('ignored', 'unread')"/>
+                    <button name="action_restore" type="object" string="Put Back" invisible="state not in ('ignored', 'held', 'error')"/>
+                    <field name="state" widget="statusbar" statusbar_visible="new,used"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="punch_time"/>
+                            <field name="device_time"/>
+                            <field name="employee_id"/>
+                            <field name="user_code"/>
+                            <field name="attendance_id"/>
+                            <field name="note"/>
+                        </group>
+                        <group>
+                            <field name="device_id"/>
+                            <field name="source"/>
+                            <field name="verify_label"/>
+                            <field name="status_label"/>
+                            <field name="work_code"/>
+                            <field name="create_date" string="Arrived"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="view_punch_log_search" model="ir.ui.view">
+        <field name="name">punch.log.search</field>
+        <field name="model">punch.log</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="employee_id"/>
+                <field name="user_code"/>
+                <field name="device_id"/>
+                <filter name="to_check" string="To Check" domain="[('state', 'in', ('new', 'unknown', 'held', 'unread', 'error'))]"/>
+                <filter name="unknown" string="Unknown User" domain="[('state', '=', 'unknown')]"/>
+                <filter name="ignored" string="Set Aside" domain="[('state', '=', 'ignored')]"/>
+                <separator/>
+                <filter name="date" string="Date" date="punch_time"/>
+                <group>
+                    <filter name="by_employee" string="Employee" context="{'group_by': 'employee_id'}"/>
+                    <filter name="by_device" string="Device" context="{'group_by': 'device_id'}"/>
+                    <filter name="by_state" string="Status" context="{'group_by': 'state'}"/>
+                    <filter name="by_day" string="Day" context="{'group_by': 'punch_time:day'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="action_punch_log" model="ir.actions.act_window">
+        <field name="name">Punches</field>
+        <field name="res_model">punch.log</field>
+        <field name="view_mode">tree,kanban,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No punches yet</p>
+            <p>They appear here as soon as a device sends them, Odoo reads a device, or you import a file.</p>
+        </field>
+    </record>
+
+    <record id="view_punch_user_list" model="ir.ui.view">
+        <field name="name">punch.user.list</field>
+        <field name="model">punch.user</field>
+        <field name="arch" type="xml">
+            <tree editable="top" decoration-warning="not employee_id">
+                <header>
+                    <button name="action_suggest" type="object" string="Match Automatically" title="By badge ID, then by exact name" display="always"/>
+                </header>
+                <field name="company_id" column_invisible="1"/>
+                <field name="code"/>
+                <field name="name"/>
+                <field name="employee_id" options="{'no_create': True}"/>
+                <field name="date_from" optional="show"/>
+                <field name="device_id" optional="hide"/>
+                <field name="punch_count"/>
+                <field name="last_punch"/>
+            </tree>
+        </field>
+    </record>
+    <record id="view_punch_user_form" model="ir.ui.view">
+        <field name="name">punch.user.form</field>
+        <field name="model">punch.user</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="code"/>
+                            <field name="name"/>
+                            <field name="employee_id" options="{'no_create': True}"/>
+                            <field name="date_from"/>
+                        </group>
+                        <group>
+                            <field name="company_id" invisible="1"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                            <field name="device_id" invisible="not device_id"/>
+                            <field name="punch_count"/>
+                            <field name="last_punch"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="view_punch_user_kanban" model="ir.ui.view">
+        <field name="name">punch.user.kanban</field>
+        <field name="model">punch.user</field>
+        <field name="arch" type="xml">
+            <kanban class="o_kanban_mobile">
+                <field name="employee_id"/>
+                <templates>
+                    <t t-name="kanban-box"><div class="oe_kanban_global_click">
+                        <div class="d-flex justify-content-between"><span class="fw-bold">No. <field name="code"/></span><span class="text-muted"><field name="punch_count"/> punches</span></div>
+                        <div class="text-muted"><field name="name"/></div>
+                        <div t-if="record.employee_id.raw_value"><field name="employee_id"/></div>
+                        <div t-else="" class="text-danger">No employee yet</div>
+                    </div></t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+    <record id="view_punch_user_search" model="ir.ui.view">
+        <field name="name">punch.user.search</field>
+        <field name="model">punch.user</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="code"/>
+                <field name="name"/>
+                <field name="employee_id"/>
+                <filter name="open" string="Not Matched" domain="[('employee_id', '=', False)]"/>
+            </search>
+        </field>
+    </record>
+    <record id="action_punch_user" model="ir.actions.act_window">
+        <field name="name">User Numbers</field>
+        <field name="res_model">punch.user</field>
+        <field name="view_mode">tree,kanban,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No user numbers yet</p>
+            <p>Each number that a device sends is added here by itself. Choose the employee, and all earlier punches are used at once.</p>
+        </field>
+    </record>
+
+    <record id="view_punch_rule_list" model="ir.ui.view">
+        <field name="name">punch.rule.list</field>
+        <field name="model">punch.rule</field>
+        <field name="arch" type="xml">
+            <tree>
+                <field name="sequence" widget="handle"/>
+                <field name="name"/>
+                <field name="department_ids" widget="many2many_tags"/>
+                <field name="mode"/>
+                <field name="longest"/>
+                <field name="lock_date"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+            </tree>
+        </field>
+    </record>
+    <record id="view_punch_rule_form" model="ir.ui.view">
+        <field name="name">punch.rule.form</field>
+        <field name="model">punch.rule</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
+                    <field name="active" invisible="1"/>
+                    <field name="company_id" invisible="1"/>
+                    <div class="oe_title"><label for="name"/><h1><field name="name"/></h1></div>
+                    <group>
+                        <group>
+                            <field name="mode" widget="radio"/>
+                            <field name="department_ids" widget="many2many_tags" placeholder="Everybody without a rule of their own"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                        <group>
+                            <label for="longest"/><div class="d-flex align-items-baseline"><field name="longest" class="me-2" style="width: 4rem !important; flex: none"/><span>hours</span></div>
+                            <label for="repeat"/><div class="d-flex align-items-baseline"><field name="repeat" class="me-2" style="width: 4rem !important; flex: none"/><span>minutes</span></div>
+                            <field name="missing_hours"/>
+                            <field name="lock_date"/>
+                        </group>
+                    </group>
+                    <p class="text-muted">There is no border between days, so night shifts need no special setting. A changed rule counts for new punches. For earlier days use Pair Again.</p>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="action_punch_rule" model="ir.actions.act_window">
+        <field name="name">Pairing Rules</field>
+        <field name="res_model">punch.rule</field>
+        <field name="view_mode">tree,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Without a rule, the first and last punch of a shift count</p>
+        </field>
+    </record>
+</odoo>

@@ -23,3 +23,15 @@ def sql_constraints(namespace, *specs):
 
 def has_field(env, model, field):
     return field in env[model]._fields
+
+
+
+def approved_by_hand(attendance):
+    """True if a manager has decided on this attendance, so that later punches may not change it."""
+    company = attendance.employee_id.company_id
+    if "attendance_validation" in company._fields:  # Odoo 20
+        return company.attendance_validation == "by_manager" and attendance.state in ("validated", "refused")
+    if "attendance_overtime_validation" in company._fields:  # Odoo 18 and 19
+        return (company.attendance_overtime_validation == "by_manager" and bool(attendance.check_out)
+                and attendance.overtime_status in ("approved", "refused"))
+    return False

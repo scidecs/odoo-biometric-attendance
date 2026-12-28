@@ -1,2 +1,18 @@
 id,name,model_id,group_id/id,operation,domain
 access_punch_usage_settings,punch.usage.settings,punch.usage.settings,base.group_system,crud,
+access_punch_device_user,punch.device user,punch.device,scidecs_biometric_attendance.group_punch_user,r,
+access_punch_device_manager,punch.device manager,punch.device,scidecs_biometric_attendance.group_punch_manager,crud,
+access_punch_command_manager,punch.command manager,punch.command,scidecs_biometric_attendance.group_punch_manager,r,
+access_punch_user_user,punch.user user,punch.user,scidecs_biometric_attendance.group_punch_user,cru,
+access_punch_user_manager,punch.user manager,punch.user,scidecs_biometric_attendance.group_punch_manager,crud,
+access_punch_rule_user,punch.rule user,punch.rule,scidecs_biometric_attendance.group_punch_user,r,
+access_punch_rule_manager,punch.rule manager,punch.rule,scidecs_biometric_attendance.group_punch_manager,crud,
+access_punch_log_user,punch.log user,punch.log,scidecs_biometric_attendance.group_punch_user,r,
+access_punch_log_manager,punch.log manager,punch.log,scidecs_biometric_attendance.group_punch_manager,r,
+access_punch_import_manager,punch.import manager,punch.import,scidecs_biometric_attendance.group_punch_manager,crud,
+access_punch_again_manager,punch.again manager,punch.again,scidecs_biometric_attendance.group_punch_manager,crud,
+rule_punch_device_company,punch.device own companies,punch.device,,crud,"[('company_id', 'in', company_ids)]"
+rule_punch_command_company,punch.command own companies,punch.command,,crud,"[('company_id', 'in', company_ids)]"
+rule_punch_user_company,punch.user own companies,punch.user,,crud,"[('company_id', 'in', company_ids)]"
+rule_punch_rule_company,punch.rule own companies,punch.rule,,crud,"[('company_id', 'in', company_ids)]"
+rule_punch_log_company,punch.log own companies,punch.log,,crud,"[('company_id', 'in', company_ids)]"

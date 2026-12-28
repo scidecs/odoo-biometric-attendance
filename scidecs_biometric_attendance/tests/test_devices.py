@@ -46,7 +46,8 @@ class TestDevices(PunchMixin, TransactionCase):
 
     def test_read_problems(self):
         rows = [("12", self.at(0, "09:00") + timedelta(minutes=i), 0, 1) for i in range(100)]
-        for more, words in (({"key": True}, "communication key"), ({"cut": True}, "closed the connection"), ({"record": 16}, "doesn't know")):
+        # "Closed the connection" or "broke off", as the network happens to report it
+        for more, words in (({"key": True}, "communication key"), ({"cut": True}, "connection"), ({"record": 16}, "doesn't know")):
             with LocalDevice(punches=rows, **more) as pretend:
                 device = self.reader(pretend.server_address[1])
                 new, error = device._read_device()

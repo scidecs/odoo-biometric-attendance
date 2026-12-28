@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="module_category_punch" model="ir.module.category">
+        <field name="name">Biometric Attendance</field>
+        <field name="sequence">61</field>
+    </record>
+    <record id="group_punch_user" model="res.groups">
+        <field name="name">User</field>
+        <field name="comment">Sees all punches of the company, matches user numbers with employees and sets punches aside.</field>
+        <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
+    </record>
+    <record id="group_punch_manager" model="res.groups">
+        <field name="name">Manager</field>
+        <field name="comment">Also adds devices, imports files, changes the pairing rules and pairs again.</field>
+        <field name="implied_ids" eval="[(4, ref('group_punch_user'))]"/>
+    </record>
+    <record id="hr_attendance.group_hr_attendance_manager" model="res.groups">
+        <field name="implied_ids" eval="[(4, ref('scidecs_biometric_attendance.group_punch_manager'))]"/>
+    </record>
+    <record id="base.group_system" model="res.groups">
+        <field name="implied_ids" eval="[(4, ref('scidecs_biometric_attendance.group_punch_manager'))]"/>
+    </record>
+    <function model="res.groups" name="_punch_setup_groups"/>
+</odoo>

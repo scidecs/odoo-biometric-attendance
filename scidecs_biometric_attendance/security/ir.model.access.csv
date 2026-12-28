@@ -11,3 +11,4 @@ access_punch_log_user,punch.log user,model_punch_log,scidecs_biometric_attendanc
 access_punch_log_manager,punch.log manager,model_punch_log,scidecs_biometric_attendance.group_punch_manager,1,0,0,0
 access_punch_import_manager,punch.import manager,model_punch_import,scidecs_biometric_attendance.group_punch_manager,1,1,1,1
 access_punch_again_manager,punch.again manager,model_punch_again,scidecs_biometric_attendance.group_punch_manager,1,1,1,1
+access_punch_run,punch.run nobody,model_punch_run,base.group_system,0,0,0,0

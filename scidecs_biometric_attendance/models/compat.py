@@ -25,6 +25,14 @@ def has_field(env, model, field):
     return field in env[model]._fields
 
 
+def check_write(records):
+    """Raise unless the user may change these records (one call since Odoo 18, two before)."""
+    if hasattr(records, "check_access"):
+        records.check_access("write")
+    else:
+        records.check_access_rights("write")
+        records.check_access_rule("write")
+
 
 def approved_by_hand(attendance):
     """True if a manager has decided on this attendance, so that later punches may not change it."""

@@ -174,20 +174,20 @@ class TestDevices(PunchMixin, TransactionCase):
                        lambda: self.device.with_user(user).action_apply_tz(), lambda: self.device.with_user(user).action_read(),
                        lambda: self.env["punch.device"].with_user(user).action_listen(), lambda: self.rule.with_user(user).write({"repeat": 9}),
                        lambda: self.env["punch.again"].with_user(user).create({}), lambda: line.with_user(user).unlink()):
-            with self.assertRaises((AccessError, UserError)), self.cr.savepoint():
+            with self.assertRaises(UserError), self.cr.savepoint():
                 action()
         # Nobody writes or deletes punches
         for action in (lambda: punch.with_user(manager).write({"punch_time": self.at(0, "01:00")}), lambda: punch.with_user(manager).unlink(),
                        lambda: self.Log.with_user(manager).create({"device_id": self.device.id, "company_id": self.env.company.id, "source": "push"}),
                        lambda: self.env["punch.command"].with_user(manager).create({"device_id": self.device.id, "text": "REBOOT"})):
-            with self.assertRaises((AccessError, UserError)), self.cr.savepoint():
+            with self.assertRaises(UserError), self.cr.savepoint():
                 action()
         # Somebody without a role sees nothing
         for model in ("punch.device", "punch.log", "punch.user", "punch.rule", "punch.command"):
             with self.assertRaises(AccessError):
                 self.env[model].with_user(other).search([])
         for action in (lambda: punch.with_user(other).action_ignore(), lambda: self.Log.with_user(other).action_process()):
-            with self.assertRaises((AccessError, UserError)), self.cr.savepoint():
+            with self.assertRaises(UserError), self.cr.savepoint():
                 action()
 
     def test_two_companies(self):
@@ -205,7 +205,7 @@ class TestDevices(PunchMixin, TransactionCase):
         for model in ("punch.device", "punch.log", "punch.user"):
             self.assertFalse(self.env[model].with_user(manager).search([("company_id", "=", company.id)]))
         punches = self.Log.search([("company_id", "=", company.id)])
-        with self.assertRaises((AccessError, UserError)), self.cr.savepoint():
+        with self.assertRaises(UserError), self.cr.savepoint():
             punches.with_user(manager).action_ignore()
 
     def test_empty(self):

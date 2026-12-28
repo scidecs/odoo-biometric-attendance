@@ -194,17 +194,19 @@ class PunchLog(models.Model):
         # What may change, and what stays as it is
         own = Attendance.search([("employee_id", "=", employee.id), ("punch_made", "=", True), ("punch_kept", "=", False),
                                  ("punch_start", ">=", anchor)], order="punch_start").filtered(lambda a: not approved_by_hand(a))
-        others = Attendance.search([("employee_id", "=", employee.id), ("id", "not in", own.ids), "|", ("check_out", "=", False), ("check_out", ">=", anchor)])
+        others = Attendance.search([("employee_id", "=", employee.id), ("id", "not in", own.ids), "|", "|", ("check_out", "=", False), ("check_out", ">=", anchor), ("punch_end", ">=", anchor)])
         others = others.filtered(lambda a: a.in_mode != "technical" and not ("source_attendance_id" in a._fields and a.source_attendance_id))
         punches = self.search([("employee_id", "=", employee.id), ("punch_time", ">=", anchor), ("state", "in", ("new", "error", "closed") + USED),
                                "|", ("attendance_id", "=", False), ("attendance_id", "in", own.ids)], order="punch_time, id")
+        # Changed by hand: also the time that was cut off is decided, up to the last punch of that attendance
+        ends = {a.id: max(a.check_out, a.punch_end or a.check_out) if a.check_out else None for a in others}
         fresh = punches.filtered(lambda p: p.state in ("new", "error", "closed"))
         previous = self.search([("employee_id", "=", employee.id), ("state", "in", USED), ("id", "not in", punches.ids),
                                 ("punch_time", "<=", punches[:1].punch_time or anchor)], order="punch_time desc, id desc", limit=1)
 
         result = pairing.pair(
             [pairing.Punch(p.punch_time, p.id, p._direction()) for p in punches], rule.mode, timedelta(minutes=rule.repeat), longest, now,
-            [pairing.Block(a.check_in, a.check_out or None, a.id) for a in others], previous.punch_time or None, rule.missing_hours)
+            [pairing.Block(min(a.check_in, a.punch_start or a.check_in), ends[a.id], a.id) for a in others], previous.punch_time or None, rule.missing_hours)
 
         # Stop where a session starts with the same punch as before: from there on nothing can differ
         mine = {(a.punch_in_id or a.punch_out_id).id: a for a in own}

@@ -21,7 +21,7 @@ class PunchRule(models.Model):
     ], string="How to Pair", required=True, default="first_last",
         help="First and last: breaks count as work. Every punch: each second punch is a check-out. "
              "Entry and exit: by the device used, or by the In/Out key pressed on it.")
-    longest = fields.Float("Longest Shift", default=16, help="Hours. A check-out that comes later belongs to a new shift.")
+    longest = fields.Float("Longest Shift", default=14, help="Hours. A check-out that comes later belongs to a new shift.")
     repeat = fields.Integer("Double Punch", default=2, help="Minutes. A second punch within this time doesn't count.")
     missing_hours = fields.Float("Hours if the Check-out Is Missing", default=0,
                                  help="0: the attendance gets no hours until somebody corrects it.")

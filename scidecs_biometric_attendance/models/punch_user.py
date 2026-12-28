@@ -39,10 +39,6 @@ class PunchUser(models.Model):
         for user in self:
             if not CODE.match(user.code or ""):
                 raise ValidationError(self.env._("A user number has 1 to 24 characters and no spaces."))
-            if self.search_count([
-                    ("id", "!=", user.id), ("company_id", "=", user.company_id.id), ("device_id", "=", user.device_id.id),
-                    ("code", "=", user.code), ("date_from", "=", user.date_from)]):
-                raise ValidationError(self.env._("User number %s is already in the list. For a new owner, add it again with a date in Valid From.", user.code))
 
     @api.constrains("employee_id", "company_id")
     def _check_employee_company(self):
@@ -65,10 +61,18 @@ class PunchUser(models.Model):
         return lines.sorted(lambda u: str(u.date_from or ""), reverse=True)[:1]
 
     # ------------------------------------------------------------------ changes
+    @api.model
+    def _check_free(self, company, device, code, date_from, but=()):
+        """Said before the database refuses it, which it does in words nobody understands."""
+        if self.search_count([("id", "not in", list(but)), ("company_id", "=", company), ("device_id", "=", device or False),
+                              ("code", "=", code), ("date_from", "=", date_from or False)]):
+            raise ValidationError(self.env._("User number %s is already in the list. For a new owner, add it again with a date in Valid From.", code))
+
     @api.model_create_multi
     def create(self, vals_list):
         for vals in vals_list:
             vals["code"] = str(vals.get("code") or "").strip()
+            self._check_free(vals.get("company_id") or self.env.company.id, vals.get("device_id"), vals["code"], vals.get("date_from"))
         users = super().create(vals_list)
         users.filtered("employee_id")._match_again()
         return users
@@ -76,6 +80,9 @@ class PunchUser(models.Model):
     def write(self, vals):
         if "code" in vals and any(u.code != vals["code"] and u.punch_count for u in self):
             raise UserError(self.env._("This number already has punches. Add the other number as a new line."))
+        if {"code", "date_from"} & vals.keys():
+            for user in self:
+                self._check_free(user.company_id.id, user.device_id.id, vals.get("code", user.code), vals.get("date_from", user.date_from), user.ids)
         old = self.env["punch.log"]._of_users(self) if {"employee_id", "date_from"} & vals.keys() else None
         result = super().write(vals)
         if old is not None:

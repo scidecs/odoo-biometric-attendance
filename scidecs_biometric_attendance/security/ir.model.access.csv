@@ -1,0 +1,14 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_punch_usage_settings,punch.usage.settings,model_punch_usage_settings,base.group_system,1,1,1,1
+access_punch_device_user,punch.device user,model_punch_device,scidecs_biometric_attendance.group_punch_user,1,0,0,0
+access_punch_device_manager,punch.device manager,model_punch_device,scidecs_biometric_attendance.group_punch_manager,1,1,1,1
+access_punch_command_manager,punch.command manager,model_punch_command,scidecs_biometric_attendance.group_punch_manager,1,0,0,0
+access_punch_user_user,punch.user user,model_punch_user,scidecs_biometric_attendance.group_punch_user,1,1,1,0
+access_punch_user_manager,punch.user manager,model_punch_user,scidecs_biometric_attendance.group_punch_manager,1,1,1,1
+access_punch_rule_user,punch.rule user,model_punch_rule,scidecs_biometric_attendance.group_punch_user,1,0,0,0
+access_punch_rule_manager,punch.rule manager,model_punch_rule,scidecs_biometric_attendance.group_punch_manager,1,1,1,1
+access_punch_log_user,punch.log user,model_punch_log,scidecs_biometric_attendance.group_punch_user,1,0,0,0
+access_punch_log_manager,punch.log manager,model_punch_log,scidecs_biometric_attendance.group_punch_manager,1,0,0,0
+access_punch_import_manager,punch.import manager,model_punch_import,scidecs_biometric_attendance.group_punch_manager,1,1,1,1
+access_punch_again_manager,punch.again manager,model_punch_again,scidecs_biometric_attendance.group_punch_manager,1,1,1,1
+access_punch_run,punch.run nobody,model_punch_run,base.group_system,0,0,0,0

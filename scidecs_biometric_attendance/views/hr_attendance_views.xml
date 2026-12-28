@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_attendance_list_punch" model="ir.ui.view">
+        <field name="name">hr.attendance.list.punch</field>
+        <field name="model">hr.attendance</field>
+        <field name="inherit_id" ref="hr_attendance.view_attendance_tree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='worked_hours']" position="after">
+                <field name="punch_problem" widget="badge" decoration-danger="punch_problem" optional="show"/>
+                <field name="punch_kept" optional="hide"/>
+            </xpath>
+        </field>
+    </record>
+    <record id="view_attendance_form_punch" model="ir.ui.view">
+        <field name="name">hr.attendance.form.punch</field>
+        <field name="model">hr.attendance</field>
+        <field name="inherit_id" ref="hr_attendance.hr_attendance_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet/*[1]" position="before">
+                <field name="punch_made" invisible="1"/>
+                <field name="punch_kept" invisible="1"/>
+                <div class="alert alert-warning" role="alert" invisible="not punch_problem">
+                    <field name="punch_problem" readonly="1" class="d-inline fw-bold"/>. Correct the times here. Later punches then leave this attendance alone.
+                </div>
+                <div class="alert alert-info" role="alert" invisible="not punch_kept">
+                    From an attendance device, then changed by hand. Later punches don't change it.
+                    <button name="action_punch_restore" type="object" string="Take the Device Times Again" class="btn btn-link p-0" groups="scidecs_biometric_attendance.group_punch_user"/>
+                </div>
+            </xpath>
+        </field>
+    </record>
+    <record id="view_attendance_search_punch" model="ir.ui.view">
+        <field name="name">hr.attendance.search.punch</field>
+        <field name="model">hr.attendance</field>
+        <field name="inherit_id" ref="hr_attendance.hr_attendance_view_filter"/>
+        <field name="arch" type="xml">
+            <filter name="nocheckout" position="after">
+                <filter name="punch_problem" string="Missing Punch" domain="[('punch_problem', '!=', False)]"/>
+                <filter name="punch_made" string="From a Device" domain="[('punch_made', '=', True)]"/>
+            </filter>
+        </field>
+    </record>
+    <record id="action_punch_attendance" model="ir.actions.act_window">
+        <field name="name">Attendances</field>
+        <field name="res_model">hr.attendance</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_id" ref="hr_attendance.view_attendance_tree"/>
+        <field name="search_view_id" ref="hr_attendance.hr_attendance_view_filter"/>
+        <field name="domain">[('punch_made', '=', True)]</field>
+        <field name="context">{'create': False}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No attendances from devices yet</p>
+            <p>Match the user numbers with your employees first.</p>
+        </field>
+    </record>
+</odoo>

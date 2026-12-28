@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_scidecs_biometric_attendance_root" name="Biometric Attendance" sequence="201" groups="group_punch_user"
+              web_icon="scidecs_biometric_attendance,static/description/icon.png"/>
+    <menuitem id="menu_punch_devices" name="Devices" parent="menu_scidecs_biometric_attendance_root" action="action_punch_device" sequence="10"/>
+    <menuitem id="menu_punch_log" name="Punches" parent="menu_scidecs_biometric_attendance_root" action="action_punch_log" sequence="20"/>
+    <menuitem id="menu_punch_users" name="User Numbers" parent="menu_scidecs_biometric_attendance_root" action="action_punch_user" sequence="30"/>
+    <menuitem id="menu_punch_attendances" name="Attendances" parent="menu_scidecs_biometric_attendance_root" action="action_punch_attendance" sequence="40"
+              groups="hr_attendance.group_hr_attendance_officer"/>
+    <menuitem id="menu_punch_config" name="Configuration" parent="menu_scidecs_biometric_attendance_root" sequence="90" groups="group_punch_manager"/>
+    <menuitem id="menu_punch_rules" name="Pairing Rules" parent="menu_punch_config" action="action_punch_rule" sequence="10"/>
+    <menuitem id="menu_punch_import" name="Import File" parent="menu_punch_config" action="action_punch_import" sequence="20"/>
+    <menuitem id="menu_punch_again" name="Pair Again" parent="menu_punch_config" action="action_punch_again" sequence="30"/>
+</odoo>

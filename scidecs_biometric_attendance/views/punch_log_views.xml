@@ -113,7 +113,7 @@
         <field name="arch" type="xml">
             <list editable="top" decoration-warning="not employee_id">
                 <header>
-                    <button name="action_suggest" type="object" string="Match by Badge ID or Name" display="always"/>
+                    <button name="action_suggest" type="object" string="Match Automatically" title="By badge ID, then by exact name" display="always"/>
                 </header>
                 <field name="company_id" column_invisible="1"/>
                 <field name="code"/>
@@ -222,8 +222,8 @@
                             <field name="company_id" groups="base.group_multi_company"/>
                         </group>
                         <group>
-                            <label for="longest"/><div class="o_row"><field name="longest" class="oe_inline"/> hours</div>
-                            <label for="repeat"/><div class="o_row"><field name="repeat" class="oe_inline"/> minutes</div>
+                            <label for="longest"/><div class="d-flex align-items-baseline"><field name="longest" class="me-2" style="width: 4rem !important; flex: none"/><span>hours</span></div>
+                            <label for="repeat"/><div class="d-flex align-items-baseline"><field name="repeat" class="me-2" style="width: 4rem !important; flex: none"/><span>minutes</span></div>
                             <field name="missing_hours"/>
                             <field name="lock_date"/>
                         </group>

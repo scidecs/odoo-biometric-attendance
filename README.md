@@ -14,7 +14,7 @@ check-out.
 | | How | When |
 |---|---|---|
 | Device sends to Odoo | The device calls Odoo at `/iclock/...` (the menu is called ADMS, Cloud Server or Cloud Server Setting, all the same thing) | Odoo is online, devices are anywhere |
-| Odoo reads the device | Odoo connects to port 4370 every few minutes. Reads only, never clears the device | Odoo runs in the same network |
+| Odoo reads the device | Odoo connects to port 4370 every half hour. Reads only, never clears the device | Odoo runs in the same network |
 | File import | `attlog.dat` from a USB stick, or CSV | Anything else |
 
 ## What it does
@@ -37,7 +37,7 @@ Kept are: user number, name as entered on the device, time, In/Out key and metho
 1. *Biometric Attendance > Devices*: press **Listen for New Devices**, or create the device with its serial number. Choose its time zone.
 2. On the device, open the Cloud Server / ADMS screen. Enter the address and port shown in Odoo. Restart the device.
 3. Accept the device in Odoo. Make a punch.
-4. *User Numbers*: match numbers to employees. **Match by Badge ID or Name** uses the badge ID, then the exact name.
+4. *User Numbers*: match numbers to employees. **Match Automatically** uses the badge ID, then the exact name.
 5. *Configuration > Pairing Rules*: choose how to pair, and the longest shift (14 hours at first).
 
 For the other way choose *Odoo reads the device*, enter its address and press **Read Now**.

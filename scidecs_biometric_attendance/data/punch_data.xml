@@ -6,7 +6,7 @@
         <field name="sequence">100</field>
     </record>
     <record id="cron_punch_process" model="ir.cron">
-        <field name="name">Biometric Attendance: pair new punches</field>
+        <field name="name">ZKT Odoo Attendance: pair new punches</field>
         <field name="model_id" ref="model_punch_run"/>
         <field name="state">code</field>
         <field name="code">model._cron_process()</field>
@@ -14,7 +14,7 @@
         <field name="interval_type">minutes</field>
     </record>
     <record id="cron_punch_read" model="ir.cron">
-        <field name="name">Biometric Attendance: read devices on the local network</field>
+        <field name="name">ZKT Odoo Attendance: read devices on the local network</field>
         <field name="model_id" ref="model_punch_device"/>
         <field name="state">code</field>
         <field name="code">model._cron_read()</field>
@@ -22,7 +22,7 @@
         <field name="interval_type">minutes</field>
     </record>
     <record id="cron_punch_watch" model="ir.cron">
-        <field name="name">Biometric Attendance: watch contact with the devices</field>
+        <field name="name">ZKT Odoo Attendance: watch contact with the devices</field>
         <field name="model_id" ref="model_punch_device"/>
         <field name="state">code</field>
         <field name="code">model._cron_watch()</field>
@@ -30,7 +30,7 @@
         <field name="interval_type">hours</field>
     </record>
     <record id="cron_punch_night" model="ir.cron">
-        <field name="name">Biometric Attendance: ask devices again and retry problems</field>
+        <field name="name">ZKT Odoo Attendance: ask devices again and retry problems</field>
         <field name="model_id" ref="model_punch_device"/>
         <field name="state">code</field>
         <field name="code">model._cron_night()</field>

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <menuitem id="menu_scidecs_biometric_attendance_root" name="Biometric Attendance" sequence="201" groups="group_punch_user"
+    <menuitem id="menu_scidecs_biometric_attendance_root" name="ZKT Odoo Attendance" sequence="201" groups="group_punch_user"
               web_icon="scidecs_biometric_attendance,static/description/icon.png"/>
     <menuitem id="menu_punch_devices" name="Devices" parent="menu_scidecs_biometric_attendance_root" action="action_punch_device" sequence="10"/>
     <menuitem id="menu_punch_log" name="Punches" parent="menu_scidecs_biometric_attendance_root" action="action_punch_log" sequence="20"/>

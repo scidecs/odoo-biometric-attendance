@@ -50,7 +50,7 @@ class HrAttendance(models.Model):
         """Forget the change by hand and take the times of the device again."""
         check_write(self)
         if not self.env.user.has_group("scidecs_biometric_attendance.group_punch_user"):
-            raise UserError(self.env._("Only a user of Biometric Attendance can do this."))
+            raise UserError(self.env._("Only a user of ZKT Odoo Attendance can do this."))
         for attendance in self.sudo().filtered(lambda a: a.punch_made and a.punch_kept):
             Log = self.env["punch.log"].sudo()
             punches = Log.search([("attendance_id", "=", attendance.id)])

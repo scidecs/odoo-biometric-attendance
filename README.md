@@ -1,6 +1,8 @@
-# Biometric Attendance
+# ZKT Odoo Attendance
 
-Punches from ZKTeco and eSSL attendance devices into Odoo Attendances. Free, LGPL-3, for Odoo 17, 18, 19 and 20, Community and Enterprise.
+Punches from ZKTeco attendance devices into Odoo Attendances. Free, LGPL-3, for Odoo 17, 18, 19 and 20, Community and Enterprise.
+For eSSL devices there is a sister app, eSSL Odoo Attendance. Both can be installed together.
+The technical name is still `scidecs_biometric_attendance`, from the first version called Biometric Attendance.
 Published by [Scidecs](https://www.scidecs.com).
 
 Punches from attendance devices go into Odoo's own **Attendances**. Every punch is kept in a log first, then paired into check-in and
@@ -34,8 +36,10 @@ Kept are: user number, name as entered on the device, time, In/Out key and metho
 
 ## Start
 
-1. *Biometric Attendance > Devices*: press **Listen for New Devices**, or create the device with its serial number. Choose its time zone.
-2. On the device, open the Cloud Server / ADMS screen. Enter the address and port shown in Odoo. Restart the device.
+1. *ZKT Odoo Attendance > Devices*: press **Listen for New Devices**, or create the device with its serial number. Choose its time zone.
+2. On the device, open *Comm. > Cloud Server Setting* (or ADMS). Server mode ADMS, *Enable Domain Name* on, then enter the address shown in Odoo without
+   `https://`. Turn *HTTPS* on if your Odoo uses it, proxy off. With a domain name there is no field for the port. Restart the device.
+   If the device stays silent, check the DNS server on its Ethernet screen.
 3. Accept the device in Odoo. Make a punch.
 4. *User Numbers*: match numbers to employees. **Match Automatically** uses the badge ID, then the exact name.
 5. *Configuration > Pairing Rules*: choose how to pair, and the longest shift (14 hours at first).
@@ -86,7 +90,7 @@ The way over port 4370 is not encrypted either: use it inside your own network o
 - Two punches of one person in the same second on one device with the same key count once.
 - A lone punch can't say what it was. With "First and last", a forgotten morning punch and a night shift look alike; the longest shift decides.
 - When clocks go back one hour, punches within that hour are taken as the first of the two.
-- No connection to BioTime, eSSL eTimeTrackLite or their databases, except through a file.
+- No connection to BioTime or its database, except through a file.
 
 ## Roles
 
@@ -106,11 +110,16 @@ python3 scidecs_biometric_attendance/tests/simulator.py local 4370
 
 Protocol facts came from [zk-protocol](https://github.com/adrobinoga/zk-protocol) and from the descriptions in
 [s0x90/zkteco-adms](https://github.com/s0x90/zkteco-adms) and [tanemrahman/zkteco-adms](https://github.com/tanemrahman/zkteco-adms).
-No code was taken from them or from any maker's software. ZKTeco, eSSL and BioTime are names of their owners; this app is not connected with them.
+No code was taken from them or from any maker's software. ZKTeco and BioTime are names of their owners; this app is not connected with them.
 
 ## Usage reporting and update alerts
 
-The app checks once a day for updates and critical fixes and shows them in *Biometric Attendance > Updates & Alerts*. The daily report
-contains an install ID, the Odoo address, company names and country, Odoo and app versions, user counts,
-record counts for this app and an alert contact if you entered one. Never employee names, user numbers, punches, device serial numbers or addresses.
-Turn it off on the same screen. Each administrator gets one to-do per new version, removed after the upgrade.
+The app sends nothing until an administrator allows it. After an install or upgrade from Apps, an administrator is asked once:
+*Allow* or *No thanks*. Leaving the page counts as no. The answer can be changed in *ZKT Odoo Attendance > Updates & Alerts*.
+
+If allowed, the app sends Scidecs a short report once a day and shows new versions and critical fixes on that screen. The report contains
+an install ID, the Odoo address, company names and country, Odoo and app versions, user counts, record counts for this app and an alert contact if you entered one.
+Never employee names, user numbers, punches, device serial numbers or addresses. Scidecs may look up public information about your company to understand who uses its apps.
+Privacy policy: https://www.scidecs.com/privacy
+
+Each administrator gets one to-do per new version, removed after the upgrade.

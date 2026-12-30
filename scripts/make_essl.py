@@ -16,7 +16,7 @@ def rename(s):
     s = re.sub(r"(?<![a-z])punch_(%s|usage)(?=s?\b|_)" % OWN, r"essl_\1", s)
     s = re.sub(r"(?<![a-z])punch_(made|kept|problem|start|end|engine|in_id|out_id|restore|setup_groups)\b", r"essl_\1", s)
     for a, b in ((OLD, NEW), ("odoo-biometric-attendance", "odoo-essl-attendance"), ("store-biometric-attendance", "store-essl-attendance"), ("app-biometric-attendance", "app-essl-attendance"), ("ZKT Odoo Attendance\n===================\n", "eSSL Odoo Attendance\n====================\n"),
-                 ("ZKTeco (ZKT)", "eSSL"), ("ZKT Odoo", "eSSL Odoo"), ("ZKTeco", "eSSL")):
+                 ("ZKTeco (ZKT)", "eSSL"), ('"19.0.1.1.0"', '"19.0.1.0.0"'), ("ZKT Odoo", "eSSL Odoo"), ("ZKTeco", "eSSL")):
         s = s.replace(a, b)
     return s.replace("@BOTH@", KEEP)
 

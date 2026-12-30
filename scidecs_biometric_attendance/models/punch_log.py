@@ -295,7 +295,7 @@ class PunchLog(models.Model):
 
     def _must_be_user(self):
         if not self.env.su and not self.env.user.has_group("scidecs_biometric_attendance.group_punch_user"):
-            raise UserError(_("Only a user of Biometric Attendance can do this."))
+            raise UserError(_("Only a user of ZKT Odoo Attendance can do this."))
 
     def _mine(self):
         """The same punches with full rights, after checking that the user may see them."""

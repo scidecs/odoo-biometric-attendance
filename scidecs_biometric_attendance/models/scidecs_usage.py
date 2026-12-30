@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
 """Usage reporting and update alerts.
 
-Once a day, and right after install, upgrade or a change of the alert contact, the module tells
+Nothing is sent until an administrator allows it. Then, once a day and right after an upgrade or a
+change of the alert contact, the module tells
 Scidecs which version runs where, and gets back the latest version and the bug notices that apply
-to the installed one. They are shown in Biometric Attendance > Updates & Alerts,
+to the installed one. They are shown in ZKT Odoo Attendance > Updates & Alerts,
 and each administrator gets one to-do per new version.
 
 What is sent: an anonymous install ID (a hash of the database UUID), the Odoo address
@@ -12,10 +13,10 @@ module versions and edition, the number of companies and internal users, record 
 contact name, email and phone only when someone entered them for alerts.
 Never sent: employee names, user numbers, punches, device serial numbers or addresses.
 
-After an install or upgrade from Apps, an administrator is asked once for an alert contact. Nothing
-typed there is sent unless "Send me alerts" is pressed, and Skip is never asked again.
+After an install or upgrade from Apps, an administrator is asked once: *Allow* or *No thanks*. Leaving the page is a no.
+The answer is kept in ``usage_consent``; an alert contact typed there is sent only with *Allow*.
 
-Biometric Attendance > Updates & Alerts turns it off. A failed request never affects the app; it is tried again an hour later.
+ZKT Odoo Attendance > Updates & Alerts turns it off. A failed request never affects the app; it is tried again an hour later.
 """
 from odoo import _
 import hashlib
@@ -39,7 +40,7 @@ APP = "odoo-biometric-attendance"
 MODULE = "scidecs_biometric_attendance"
 ENDPOINT = "https://odootally-telemetry.vikram-dfa.workers.dev/v1/ping"
 P = MODULE + "."
-ASKED = "scidecs.contact_asked"  # shared by all Scidecs apps, so a database is asked only once
+ASKED = P + "usage_asked"
 HEARTBEAT = timedelta(hours=23)
 EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 
@@ -104,7 +105,7 @@ def _hash(value):
 
 class ScidecsUsage(models.AbstractModel):
     _name = "punch.usage"
-    _description = "Biometric Attendance: usage reporting and update alerts"
+    _description = "ZKT Odoo Attendance: usage reporting and update alerts"
 
     # ------------------------------------------------------------------ state
     @api.model
@@ -117,7 +118,8 @@ class ScidecsUsage(models.AbstractModel):
 
     @api.model
     def _enabled(self):
-        return self._param("usage_reporting", "on") != "off"
+        """Only a clear yes counts. The older ``usage_reporting`` was on by default, so it is no answer."""
+        return self._param("usage_consent") == "yes"
 
     @api.model
     def _module_version(self):
@@ -296,9 +298,8 @@ class ScidecsUsage(models.AbstractModel):
     @api.model
     def _welcome_action(self):
         """Opened once by Odoo after an install or upgrade from Apps (see ``ir.actions.todo``)."""
-        contact = self._contact()
-        if (not self.env.user.has_group("base.group_system") or not self._enabled()
-                or contact["email"] or contact["phone"] or config_param(self.env, ASKED)):
+        if (not self.env.user.has_group("base.group_system") or self._param("usage_consent")
+                or self._param("usage_reporting") == "off" or config_param(self.env, ASKED)):
             return self.env["ir.module.module"].next()
         set_config_param(self.env, ASKED, MODULE)
         # A page, not a pop-up: Odoo reloads first, so the new menus are there however it is left.
@@ -358,7 +359,7 @@ class ScidecsUsage(models.AbstractModel):
                     "mail.mail_activity_data_todo",
                     # Due today: Odoo shows no number on the activity icon for later dates.
                     date_deadline=fields.Date.context_today(self),
-                    summary=_("Update Biometric Attendance to %s", status["target"]),
+                    summary=_("Update ZKT Odoo Attendance to %s", status["target"]),
                     note=self._todo_note(status),
                     user_id=user.id,
                 ).ids
@@ -368,7 +369,7 @@ class ScidecsUsage(models.AbstractModel):
     @api.model
     def _todo_note(self, status):
         parts = [Markup("<p>%s</p>") % _(
-            "This database runs version %(installed)s of Biometric Attendance. Version %(target)s is available.",
+            "This database runs version %(installed)s of ZKT Odoo Attendance. Version %(target)s is available.",
             installed=status["installed"], target=status["target"])]
         fixes = [a.get("title") for a in status["advisories"]] or [self._param("update_note")]
         fixes = [fix for fix in fixes if fix]
@@ -382,7 +383,7 @@ class ScidecsUsage(models.AbstractModel):
         steps += [
             _("Replace the folder %s in your addons folder with the new one.", MODULE),
             _("Restart Odoo."),
-            _("Open Apps, find Biometric Attendance and choose Upgrade."),
+            _("Open Apps, find ZKT Odoo Attendance and choose Upgrade."),
         ]
         parts.append(Markup("<ol>%s</ol>") % Markup("").join(Markup("<li>%s</li>") % step for step in steps))
         return Markup("").join(parts)
@@ -418,10 +419,10 @@ class ScidecsUsage(models.AbstractModel):
 
 class ScidecsUsageSettings(models.TransientModel):
     _name = "punch.usage.settings"
-    _description = "Biometric Attendance: updates and alerts"
+    _description = "ZKT Odoo Attendance: updates and alerts"
 
     usage_reporting = fields.Selection(
-        [("on", "On"), ("off", "Off")], string="Usage Reporting & Update Alerts", default="on", required=True,
+        [("on", "On"), ("off", "Off")], string="Usage Reporting & Update Alerts", default="off", required=True,
         help="On: once a day the app reports its version, the Odoo address, company names and record counts "
              "to Scidecs and is told about updates and critical fixes. Off: nothing is sent and no alerts are shown.")
     contact_name = fields.Char(string="Name")
@@ -453,15 +454,15 @@ class ScidecsUsageSettings(models.TransientModel):
         })
         return {k: v for k, v in values.items() if k in fields_list}
 
-    def action_welcome_save(self):
+    def action_welcome_allow(self):
         self.ensure_one()
-        if not (self.contact_email or "").strip() and not (self.contact_phone or "").strip():
-            raise UserError(_("Enter an email or a phone number, or choose Skip."))
+        self.usage_reporting = "on"
         self.action_save()
-        return self.action_welcome_skip()
+        return self.env["ir.module.module"].next()
 
-    def action_welcome_skip(self):
-        """Go where Odoo goes after an install; this also loads the new menus."""
+    def action_welcome_refuse(self):
+        """Nothing typed is kept. Then go where Odoo goes after an install; this also loads the new menus."""
+        self.env["punch.usage"]._set("usage_consent", "no")
         return self.env["ir.module.module"].next()
 
     def action_save(self):
@@ -473,7 +474,7 @@ class ScidecsUsageSettings(models.TransientModel):
         if phone and len(re.sub(r"\D", "", phone)) < 7:
             raise UserError(_("Enter a valid phone number for update alerts, with country code."))
         usage = self.env["punch.usage"]
-        usage._set("usage_reporting", self.usage_reporting)
+        usage._set("usage_consent", "yes" if self.usage_reporting == "on" else "no")
         usage._set("contact_name", (self.contact_name or "").strip())
         usage._set("contact_email", email.lower())
         usage._set("contact_phone", phone)

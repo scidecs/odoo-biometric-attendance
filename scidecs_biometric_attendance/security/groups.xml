@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
     <record id="module_category_punch" model="ir.module.category">
-        <field name="name">Biometric Attendance</field>
+        <field name="name">ZKT Odoo Attendance</field>
         <field name="sequence">61</field>
     </record>
     <record id="group_punch_user" model="res.groups">

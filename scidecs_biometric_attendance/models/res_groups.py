@@ -17,7 +17,8 @@ class ResGroups(models.Model):
             return
         privilege = self.env.ref(MODULE + ".privilege_punch", raise_if_not_found=False)
         if not privilege:
-            privilege = self.env["res.groups.privilege"].create({"name": "Biometric Attendance", "category_id": category.id})
+            privilege = self.env["res.groups.privilege"].create({"name": "ZKT Odoo Attendance", "category_id": category.id})
             self.env["ir.model.data"].create({
                 "module": MODULE, "name": "privilege_punch", "model": "res.groups.privilege", "res_id": privilege.id, "noupdate": True})
+        privilege.name = "ZKT Odoo Attendance"  # the app had another name in its first version
         groups.write({"privilege_id": privilege.id})

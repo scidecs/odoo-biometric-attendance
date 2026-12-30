@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
 """The open addresses, called over HTTP by the pretend device."""
+import sys
+from contextlib import ExitStack, contextmanager
 from datetime import timedelta
 from unittest.mock import patch
 
@@ -12,6 +14,21 @@ from ..models.scidecs_usage import set_config_param
 from .common import PunchMixin
 from .simulator import PushDevice, line
 
+APPS = ("scidecs_biometric" + "_attendance", "scidecs_essl_attendance")
+
+
+def served():
+    """With the sister app installed too, either of the two controllers may answer."""
+    return [sys.modules[m] for m in ("odoo.addons.%s.controllers.main" % app for app in APPS) if m in sys.modules]
+
+
+@contextmanager
+def limit(name, value):
+    with ExitStack() as stack:
+        for module in served():
+            stack.enter_context(patch.object(module, name, value))
+        yield
+
 
 @tagged("post_install", "-at_install")
 class TestReceiver(PunchMixin, HttpCase):
@@ -22,7 +39,8 @@ class TestReceiver(PunchMixin, HttpCase):
 
     def setUp(self):
         super().setUp()
-        main._calls.clear()
+        for module in served():
+            module._calls.clear()
         self.pretend = PushDevice("SIM0001", self.call)
 
     def call(self, method, path, body, kind="text/plain"):
@@ -98,9 +116,9 @@ class TestReceiver(PunchMixin, HttpCase):
         self.assertEqual((self.pretend.confirmed, self.device.punch_count), (0, 0), "nothing is lost")
         self.device.day_limit = 100
         self.assertEqual(self.pretend.send()[0], 200)
-        with patch.object(main, "MAX_BYTES", 50):
+        with limit("MAX_BYTES", 50):
             self.assertEqual(self.call("POST", "/iclock/cdata?SN=SIM0001&table=ATTLOG", "x" * 60)[0], 413)
-        with patch.object(main, "PER_MINUTE", 3):
+        with limit("PER_MINUTE", 3):
             self.assertEqual({self.pretend.poll()[0] for _i in range(8)} & {429}, {429})
         self.assertEqual({self.call("GET", "/iclock/ping?SN=NOBODY%s" % i, None)[0] for i in range(45)}, {403, 429})
         self.assertEqual(self.pretend.poll()[0], 200 if main.PER_MINUTE > 20 else 429, "strangers don't use up the limit of the device")

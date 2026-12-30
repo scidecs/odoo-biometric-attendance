@@ -216,7 +216,7 @@ class PunchDevice(models.Model):
 
     def _must_be_manager(self):
         if not self.env.su and not self.env.user.has_group("scidecs_biometric_attendance.group_punch_manager"):
-            raise UserError(self.env._("Only a manager of Biometric Attendance can do this."))
+            raise UserError(self.env._("Only a manager of ZKT Odoo Attendance can do this."))
 
     @api.model
     def _note_unknown(self, serial):

@@ -19,6 +19,8 @@ _logger = logging.getLogger(__name__)
 MAX_BYTES = 4 * 1024 * 1024
 MAX_LINES = 50000
 PER_MINUTE, STRANGER_PER_MINUTE = 240, 20
+# The ZKT and the eSSL app share the addresses. Odoo opens one of the two controllers, which then looks in both.
+DEVICES = ("punch.device", "essl.device")
 _calls = OrderedDict()  # in the memory of this worker
 
 
@@ -44,8 +46,8 @@ class PunchReceiver(http.Controller):
         if not serial:
             return None, self._say("ERROR", 400)
         db, address = request.env.cr.dbname, web.remote_addr
-        devices = request.env["punch.device"].with_user(SUPERUSER_ID)
-        device = devices._by_serial(serial)
+        apps = [request.env[name].with_user(SUPERUSER_ID) for name in DEVICES if name in request.env]
+        device = next((found for found in (devices._by_serial(serial) for devices in apps) if found), None)
         known = device and device.state == "active" and device.route == "push" and device._address_ok(address) and (
             not device.https_only or web.scheme == "https")
         # Count strangers by address, so that they can't use up the limit of a real device
@@ -53,9 +55,13 @@ class PunchReceiver(http.Controller):
             return None, self._say("ERROR", 429)
         if not known:
             if not device:
-                devices._note_unknown(serial)
+                for devices in apps:
+                    devices._note_unknown(serial)
             return None, self._say("ERROR", 403)
         return device.with_company(device.company_id), None
+
+    def _commands(self, device):
+        return request.env[device._name.replace("device", "command")].with_user(SUPERUSER_ID)
 
     def _body(self):
         """The text of the message, or None if it is too large."""
@@ -110,7 +116,7 @@ class PunchReceiver(http.Controller):
         if refusal:
             return refusal
         device._touch()
-        return self._say(request.env["punch.command"].with_user(SUPERUSER_ID)._next_for(device) or "OK")
+        return self._say(self._commands(device)._next_for(device) or "OK")
 
     @http.route("/iclock/devicecmd", type="http", auth="public", methods=["POST"], csrf=False, save_session=False, max_content_length=MAX_BYTES)
     def devicecmd(self, **kw):
@@ -120,7 +126,7 @@ class PunchReceiver(http.Controller):
         text = self._body()
         if text is None:
             return self._say("ERROR", 413)
-        request.env["punch.command"].with_user(SUPERUSER_ID)._answered(device, push.answers(text))
+        self._commands(device)._answered(device, push.answers(text))
         return self._say("OK")
 
     @http.route("/iclock/ping", type="http", auth="public", methods=["GET"], csrf=False, save_session=False, max_content_length=MAX_BYTES)

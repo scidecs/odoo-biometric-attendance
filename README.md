@@ -1,7 +1,6 @@
 # ZKT Odoo Attendance
 
 Punches from ZKTeco attendance devices into Odoo Attendances. Free, LGPL-3, for Odoo 17, 18, 19 and 20, Community and Enterprise.
-For eSSL devices there is a sister app, eSSL Odoo Attendance. Both can be installed together.
 The technical name is still `scidecs_biometric_attendance`, from the first version called Biometric Attendance.
 Published by [Scidecs](https://www.scidecs.com).
 

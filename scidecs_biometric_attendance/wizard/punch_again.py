@@ -23,7 +23,7 @@ class PunchAgain(models.TransientModel):
     def action_pair(self):
         self.ensure_one()
         if not self.env.user.has_group("scidecs_biometric_attendance.group_punch_manager"):
-            raise UserError(self.env._("Only a manager of Biometric Attendance can do this."))
+            raise UserError(self.env._("Only a manager of ZKT Odoo Attendance can do this."))
         self.env["punch.run"]._go()
         Log = self.env["punch.log"]
         first, last = datetime.combine(self.date_from, time.min), datetime.combine(self.date_to, time.max)
